@@ -1,6 +1,8 @@
 import streamlit as st
 import tempfile
 import os
+import json
+import pandas as pd
 
 # Apne banaye hue analyzers import karein
 from analyzer.style_checker import check_style
@@ -13,18 +15,33 @@ from analyzer.scorer import calculate_score, generate_fix_suggestions
 st.set_page_config(page_title="Code Review Assistant", page_icon="🔍", layout="wide")
 
 st.title("🔍 Code Review Assistant")
-st.markdown("Apna Python code paste karein aur uski quality check karein!")
+st.markdown("Apna Python code paste karein ya file upload karein aur uski quality check karein!")
 
-# Code input lene ke liye text area
-code_input = st.text_area("Yahan apna code paste karein:", height=300)
+# Tabs banayein: Ek paste karne ke liye, ek upload ke liye
+tab_paste, tab_upload = st.tabs(["📝 Paste Code", "📁 Upload File"])
+
+code_input = ""
+
+with tab_paste:
+    pasted_code = st.text_area("Yahan apna code paste karein:", height=300)
+    if pasted_code:
+        code_input = pasted_code
+
+with tab_upload:
+    uploaded_file = st.file_uploader("Apni .py file upload karein", type=["py"])
+    if uploaded_file is not None:
+        code_input = uploaded_file.getvalue().decode("utf-8")
+        st.success(f"File '{uploaded_file.name}' successfully loaded!")
+
+st.divider()
 
 # Button dabane par yeh chalega
 if st.button("Analyze Code", type="primary"):
     if not code_input.strip():
-        st.warning("⚠️ Pehle koi code toh paste karein!")
+        st.warning("⚠️ Pehle koi code toh paste ya upload karein!")
     else:
         with st.spinner("Analyzing code..."):
-            # 1. Temp file banana (flake8 aur bandit ko file chahiye hoti hai)
+            # 1. Temp file banana
             with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
                 f.write(code_input)
                 temp_path = f.name
@@ -43,13 +60,11 @@ if st.button("Analyze Code", type="primary"):
             suggestions = generate_fix_suggestions(style_issues, complexity_issues, security_issues, doc_issues)
 
         # ================= RESULTS DISPLAY =================
-        
         st.success("✅ Analysis Complete!")
         
         # Score aur Summary
         col1, col2 = st.columns(2)
         with col1:
-            # Score ke hisaab se color
             if score >= 80:
                 st.metric(label="Quality Score", value=f"{score}/100", delta="Good")
             elif score >= 50:
@@ -96,3 +111,59 @@ if st.button("Analyze Code", type="primary"):
                 st.dataframe(doc_issues, use_container_width=True)
             else:
                 st.success("Saari docstrings mojood hain! ✅")
+
+        # ================= DOWNLOAD REPORT =================
+        st.divider()
+        st.subheader("📥 Download Report")
+        
+        # 1. Ek dictionary mein saara data jama karein (JSON ke liye)
+        report_data = {
+            "Quality_Score": score,
+            "Total_Issues": total_issues,
+            "Suggestions": suggestions,
+            "Style_Issues": style_issues,
+            "Complexity_Issues": complexity_issues,
+            "Security_Issues": security_issues,
+            "Docstring_Issues": doc_issues
+        }
+        
+        # JSON format mein convert karein
+        json_string = json.dumps(report_data, indent=4)
+        
+        # JSON Download button
+        st.download_button(
+            label="Download Report as JSON",
+            data=json_string,
+            file_name="code_review_report.json",
+            mime="application/json"
+        )
+
+        # 2. CSV Report ke liye data tayar karein (Excel ke liye)
+        csv_data = []
+        for issue in style_issues:
+            if "error" not in issue:
+                csv_data.append({"Type": "Style", "Line": issue.get("line"), "Message": issue.get("message"), "Severity": issue.get("severity")})
+                
+        for issue in complexity_issues:
+            if "error" not in issue:
+                csv_data.append({"Type": "Complexity", "Line": issue.get("line", "N/A"), "Message": issue.get("message"), "Severity": "High"})
+                
+        for issue in security_issues:
+            if "error" not in issue:
+                csv_data.append({"Type": "Security", "Line": issue.get("line"), "Message": issue.get("issue_text"), "Severity": issue.get("severity")})
+                
+        for issue in doc_issues:
+            if "error" not in issue:
+                csv_data.append({"Type": "Docstring", "Line": issue.get("line"), "Message": issue.get("message"), "Severity": "Medium"})
+
+        # Agar data hai toh CSV download button banayein
+        if csv_data:
+            df = pd.DataFrame(csv_data)
+            csv_string = df.to_csv(index=False)
+            
+            st.download_button(
+                label="Download Report as CSV (Excel)",
+                data=csv_string,
+                file_name="code_review_report.csv",
+                mime="text/csv"
+            )
