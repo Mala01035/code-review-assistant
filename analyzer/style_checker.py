@@ -1,36 +1,35 @@
 """
 Style Checker Module
-pycodestyle ka use karke PEP8 style violations detect karta hai.
+flake8 ka use karke PEP8 style aur unused imports detect karta hai.
 """
 
 import subprocess
 
 def check_style(file_path):
     """
-    Kisi Python file mein PEP8 style violations dhoondta hai.
+    Kisi Python file mein PEP8 style violations aur unused imports dhoondta hai.
     """
     try:
-        # pycodestyle use kar rahe hain kyunki yeh simple text output deta hai
+        # flake8 ko bina JSON ke chalayein, taake simple text output aaye
         result = subprocess.run(
-            ["pycodestyle", file_path],
+            ["flake8", file_path],
             capture_output=True,
             text=True,
             timeout=30
         )
 
         issues = []
-        # Output ko line by line padho
+        # Flake8 ka output format hota hai: file_path:line:col: CODE message
         for line in result.stdout.strip().split("\n"):
             if not line.strip():
                 continue
             
-            # Output format hota hai: file_path:line:col: code message
             parts = line.split(":", 3)
             if len(parts) == 4:
                 issues.append({
                     "line": parts[1].strip(),
                     "column": parts[2].strip(),
-                    "code": parts[3].strip().split(" ")[0], # E501, F401 etc
+                    "code": parts[3].strip().split(" ")[0], # Yeh F401, E501 waghera nikalega
                     "message": parts[3].strip(),
                     "severity": "MEDIUM"
                 })
