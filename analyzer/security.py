@@ -1,17 +1,23 @@
 """
 Security Analyzer Module
-bandit ka use karke code mein security vulnerabilities dhoondta hai.
+Detects security vulnerabilities using bandit.
 """
 
 import subprocess
 import json
 
+
 def check_security(file_path):
     """
-    Security vulnerabilities detect karta hai (bandit ke zariye).
+    Detects security vulnerabilities in a Python file using bandit.
+
+    Args:
+        file_path (str): Path to the Python file
+
+    Returns:
+        list: List of security issues
     """
     try:
-        # Bandit ko JSON format mein chalayein
         result = subprocess.run(
             ["bandit", "-f", "json", file_path],
             capture_output=True,
@@ -22,7 +28,7 @@ def check_security(file_path):
         if result.stdout.strip():
             data = json.loads(result.stdout)
             issues = []
-            
+
             for issue in data.get("results", []):
                 issues.append({
                     "line": issue.get("line_number"),
@@ -35,23 +41,23 @@ def check_security(file_path):
             return []
 
     except subprocess.TimeoutExpired:
-        return [{"error": "Security check timeout ho gaya"}]
+        return [{"error": "Security analysis timed out."}]
     except json.JSONDecodeError:
-        return [{"error": "Bandit output parse nahi ho saka"}]
+        return [{"error": "Failed to parse bandit output."}]
     except Exception as e:
         return [{"error": f"Unexpected error: {str(e)}"}]
 
 
-# Quick test
+# Quick test when run directly
 if __name__ == "__main__":
     test_file = "sample_code/bad_code.py"
-    print(f"\n🔒 Checking Security for: {test_file}\n")
+    print(f"\nChecking Security for: {test_file}\n")
 
     issues = check_security(test_file)
 
     print(f"Total security issues found: {len(issues)}\n")
     for issue in issues:
         if "error" in issue:
-            print(f"❌ {issue['error']}")
+            print(f"[ERROR] {issue['error']}")
         else:
             print(f"Line {issue['line']:>3} | {issue['severity']:>6} | {issue['issue_text']}")

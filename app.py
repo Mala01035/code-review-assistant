@@ -4,119 +4,141 @@ import os
 import json
 import pandas as pd
 
-# Apne banaye hue analyzers import karein
 from analyzer.style_checker import check_style
 from analyzer.complexity import check_complexity
 from analyzer.security import check_security
 from analyzer.docstring_check import check_docstrings
 from analyzer.scorer import calculate_score, generate_fix_suggestions
 
-# Page ki setting
-st.set_page_config(page_title="Code Review Assistant", page_icon="🔍", layout="wide")
+# Page configuration
+st.set_page_config(
+    page_title="Code Review Assistant",
+    page_icon="🔍",
+    layout="wide"
+)
 
 st.title("🔍 Code Review Assistant")
-st.markdown("Apna Python code paste karein ya file upload karein aur uski quality check karein!")
+st.markdown(
+    "Paste your Python code or upload a `.py` file to analyze its quality "
+    "across style, complexity, security, and documentation."
+)
 
-# Tabs banayein: Ek paste karne ke liye, ek upload ke liye
+# Input tabs
 tab_paste, tab_upload = st.tabs(["📝 Paste Code", "📁 Upload File"])
 
 code_input = ""
 
 with tab_paste:
-    pasted_code = st.text_area("Yahan apna code paste karein:", height=300)
+    pasted_code = st.text_area("Paste your code here:", height=300)
     if pasted_code:
         code_input = pasted_code
 
 with tab_upload:
-    uploaded_file = st.file_uploader("Apni .py file upload karein", type=["py"])
+    uploaded_file = st.file_uploader("Upload a .py file", type=["py"])
     if uploaded_file is not None:
         code_input = uploaded_file.getvalue().decode("utf-8")
-        st.success(f"File '{uploaded_file.name}' successfully loaded!")
+        st.success(f"File '{uploaded_file.name}' loaded successfully.")
 
 st.divider()
 
-# Button dabane par yeh chalega
+# Analyze button
 if st.button("Analyze Code", type="primary"):
     if not code_input.strip():
-        st.warning("⚠️ Pehle koi code toh paste ya upload karein!")
+        st.warning("Please paste or upload some code first.")
     else:
         with st.spinner("Analyzing code..."):
-            # 1. Temp file banana
             with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
                 f.write(code_input)
                 temp_path = f.name
 
-            # 2. Saare analyzers run karein
             style_issues = check_style(temp_path)
             complexity_issues = check_complexity(code_input)
             security_issues = check_security(temp_path)
             doc_issues = check_docstrings(code_input)
 
-            # 3. Temp file delete karein
             os.unlink(temp_path)
 
-            # 4. Score calculate karein
-            score = calculate_score(style_issues, complexity_issues, security_issues, doc_issues)
-            suggestions = generate_fix_suggestions(style_issues, complexity_issues, security_issues, doc_issues)
+            score = calculate_score(
+                style_issues, complexity_issues, security_issues, doc_issues
+            )
+            suggestions = generate_fix_suggestions(
+                style_issues, complexity_issues, security_issues, doc_issues
+            )
 
-        # ================= RESULTS DISPLAY =================
-        st.success("✅ Analysis Complete!")
-        
-        # Score aur Summary
+        # ================= RESULTS =================
+        st.success("Analysis complete.")
+
         col1, col2 = st.columns(2)
         with col1:
             if score >= 80:
                 st.metric(label="Quality Score", value=f"{score}/100", delta="Good")
             elif score >= 50:
-                st.metric(label="Quality Score", value=f"{score}/100", delta="Needs Improvement", delta_color="off")
+                st.metric(
+                    label="Quality Score",
+                    value=f"{score}/100",
+                    delta="Needs Improvement",
+                    delta_color="off"
+                )
             else:
-                st.metric(label="Quality Score", value=f"{score}/100", delta="Poor", delta_color="inverse")
-                
+                st.metric(
+                    label="Quality Score",
+                    value=f"{score}/100",
+                    delta="Poor",
+                    delta_color="inverse"
+                )
+
         with col2:
-            total_issues = len(style_issues) + len(complexity_issues) + len(security_issues) + len(doc_issues)
+            total_issues = (
+                len(style_issues)
+                + len(complexity_issues)
+                + len(security_issues)
+                + len(doc_issues)
+            )
             st.metric(label="Total Issues Found", value=total_issues)
 
         st.divider()
 
-        # Suggestions section
+        # Suggestions
         if suggestions:
-            st.subheader("💡 How to Improve:")
-            for sug in suggestions:
-                st.info(sug)
+            st.subheader("💡 How to Improve")
+            for suggestion in suggestions:
+                st.info(suggestion)
 
-        # Tabs mein details
+        # Detailed report tabs
         st.subheader("📋 Detailed Report")
-        tab1, tab2, tab3, tab4 = st.tabs(["Style (PEP8)", "Complexity", "Security", "Docstrings"])
+        tab1, tab2, tab3, tab4 = st.tabs(
+            ["Style (PEP8)", "Complexity", "Security", "Docstrings"]
+        )
 
         with tab1:
             if style_issues and "error" not in style_issues[0]:
                 st.dataframe(style_issues, use_container_width=True)
             else:
-                st.success("Style bilkul theek hai! ✅")
+                st.success("No style issues detected.")
 
         with tab2:
             if complexity_issues and "error" not in complexity_issues[0]:
                 st.dataframe(complexity_issues, use_container_width=True)
             else:
-                st.success("Complexity bilkul theek hai! ✅")
+                st.success("No complexity issues detected.")
 
         with tab3:
             if security_issues and "error" not in security_issues[0]:
                 st.dataframe(security_issues, use_container_width=True)
             else:
-                st.success("Koi security issue nahi mila! ✅")
+                st.success("No security issues detected.")
 
         with tab4:
             if doc_issues and "error" not in doc_issues[0]:
                 st.dataframe(doc_issues, use_container_width=True)
             else:
-                st.success("Saari docstrings mojood hain! ✅")
+                st.success("All docstrings are present.")
 
         # ================= DOWNLOAD REPORT =================
         st.divider()
         st.subheader("📥 Download Report")
-        
-        # 1. Ek dictionary mein saara data jama karein (JSON ke liye)
+
+        # JSON report
         report_data = {
             "Quality_Score": score,
             "Total_Issues": total_issues,
@@ -126,11 +148,9 @@ if st.button("Analyze Code", type="primary"):
             "Security_Issues": security_issues,
             "Docstring_Issues": doc_issues
         }
-        
-        # JSON format mein convert karein
+
         json_string = json.dumps(report_data, indent=4)
-        
-        # JSON Download button
+
         st.download_button(
             label="Download Report as JSON",
             data=json_string,
@@ -138,29 +158,49 @@ if st.button("Analyze Code", type="primary"):
             mime="application/json"
         )
 
-        # 2. CSV Report ke liye data tayar karein (Excel ke liye)
+        # CSV report
         csv_data = []
+
         for issue in style_issues:
             if "error" not in issue:
-                csv_data.append({"Type": "Style", "Line": issue.get("line"), "Message": issue.get("message"), "Severity": issue.get("severity")})
-                
+                csv_data.append({
+                    "Type": "Style",
+                    "Line": issue.get("line"),
+                    "Message": issue.get("message"),
+                    "Severity": issue.get("severity")
+                })
+
         for issue in complexity_issues:
             if "error" not in issue:
-                csv_data.append({"Type": "Complexity", "Line": issue.get("line", "N/A"), "Message": issue.get("message"), "Severity": "High"})
-                
+                csv_data.append({
+                    "Type": "Complexity",
+                    "Line": issue.get("line", "N/A"),
+                    "Message": issue.get("message"),
+                    "Severity": "High"
+                })
+
         for issue in security_issues:
             if "error" not in issue:
-                csv_data.append({"Type": "Security", "Line": issue.get("line"), "Message": issue.get("issue_text"), "Severity": issue.get("severity")})
-                
+                csv_data.append({
+                    "Type": "Security",
+                    "Line": issue.get("line"),
+                    "Message": issue.get("issue_text"),
+                    "Severity": issue.get("severity")
+                })
+
         for issue in doc_issues:
             if "error" not in issue:
-                csv_data.append({"Type": "Docstring", "Line": issue.get("line"), "Message": issue.get("message"), "Severity": "Medium"})
+                csv_data.append({
+                    "Type": "Docstring",
+                    "Line": issue.get("line"),
+                    "Message": issue.get("message"),
+                    "Severity": "Medium"
+                })
 
-        # Agar data hai toh CSV download button banayein
         if csv_data:
             df = pd.DataFrame(csv_data)
             csv_string = df.to_csv(index=False)
-            
+
             st.download_button(
                 label="Download Report as CSV (Excel)",
                 data=csv_string,
